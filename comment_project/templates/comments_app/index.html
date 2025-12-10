@@ -1,0 +1,101 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Comment App</title>
+</head>
+<body>
+    <h1>Server Time</h1>
+    <div id="server-time">--:--:--</div>
+    <button onclick="fetchServerTime()">Refresh Time</button>
+
+    <h2>Latest Comments (Last 10)</h2>
+    <table border="1">
+        <thead>
+            <tr><th>Time</th><th>Text</th></tr>
+        </thead>
+        <tbody id="comments-table-body">
+            <!-- Сюда будут загружаться комментарии -->
+        </tbody>
+    </table>
+
+    <h2>Add New Comment</h2>
+    <form id="comment-form">
+        <input type="text" id="comment-input" name="text" maxlength="20" placeholder="Enter text (max 20 chars)" required>
+        <button type="submit">Submit</button>
+    </form>
+
+    <script>
+        const API_BASE_URL = '.'; // Базовый URL для API (относительно текущего пути)
+
+        // Загрузка начальных данных при загрузке страницы
+        document.addEventListener('DOMContentLoaded', function() {
+            fetchServerTime();
+            fetchLatestComments();
+        });
+
+        // 3.1. Обновление времени по кнопке
+        function fetchServerTime() {
+            fetch(`${API_BASE_URL}/time/`)
+                .then(response => response.json())
+                .then(data => {
+                    document.getElementById('server-time').textContent = data.time;
+                })
+                .catch(error => console.error('Error fetching time:', error));
+        }
+
+        // 3.3. Загрузка последних комментариев
+        function fetchLatestComments() {
+            fetch(`${API_BASE_URL}/comment/`)
+                .then(response => response.json())
+                .then(data => {
+                    const tbody = document.getElementById('comments-table-body');
+                    tbody.innerHTML = ''; // Очистить таблицу
+
+                    data.forEach(comment => {
+                        const row = document.createElement('tr');
+                        row.innerHTML = `<td>${comment.timestamp}</td><td>${comment.text}</td>`;
+                        tbody.appendChild(row);
+                    });
+                })
+                .catch(error => console.error('Error fetching comments:', error));
+        }
+
+        // 3.1 & 3.4. Отправка комментария по форме
+        document.getElementById('comment-form').addEventListener('submit', function(event) {
+            event.preventDefault(); // Предотвращаем стандартное поведение формы
+
+            const inputElement = document.getElementById('comment-input');
+            const textValue = inputElement.value.trim();
+
+            if (!textValue) return; // Не отправляем пустые значения
+
+            // Отправляем POST-запрос на /comment/save/
+            fetch(`${API_BASE_URL}/comment/save/`, {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                },
+                body: JSON.stringify({ text: textValue }) // Время добавит сервер
+            })
+            .then(response => {
+                if (!response.ok) {
+                    throw new Error(`HTTP error! status: ${response.status}`);
+                }
+                return response.json();
+            })
+            .then(savedComment => {
+                console.log('Comment saved:', savedComment);
+                inputElement.value = ''; // Очистить поле ввода
+                fetchLatestComments(); // Обновить таблицу
+            })
+            .catch(error => {
+                console.error('Error saving comment:', error);
+                alert('Failed to save comment. See console for details.');
+            });
+        });
+
+    </script>
+</body>
+</html>
